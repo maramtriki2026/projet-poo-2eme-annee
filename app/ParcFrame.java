@@ -50,6 +50,7 @@ final class ParcFrame extends JFrame {
     private static final Color BORDER = new Color(222, 229, 238);
     private static final Color MUTED = new Color(103, 116, 136);
     private static final Color GREEN = new Color(32, 127, 91);
+    private static final Color RED = new Color(190, 54, 55);
     private static final Color AMBER = new Color(173, 105, 22);
 
     private static final DateTimeFormatter DATE_FORMAT =
@@ -354,7 +355,7 @@ final class ParcFrame extends JFrame {
                 setFont(getFont().deriveFont(java.awt.Font.BOLD));
                 if (!selected) {
                     boolean available = "Disponible".equals(value);
-                    setForeground(available ? GREEN : AMBER);
+                    setForeground(available ? GREEN : RED);
                     setBackground(row % 2 == 0 ? Color.WHITE : new Color(249, 251, 253));
                 }
                 return this;
@@ -454,7 +455,8 @@ final class ParcFrame extends JFrame {
                     .map(mission -> mission.vehicule)
                     .distinct()
                     .count();
-            int availableVehicles = vehicules.size() - (int) bookedVehicles;
+            int unavailableVehicles = (int) bookedVehicles;
+            int availableVehicles = vehicules.size() - unavailableVehicles;
             long chauffeursWithMissions = dayMissions.stream()
                     .map(mission -> mission.chauffeur)
                     .distinct()
@@ -464,8 +466,9 @@ final class ParcFrame extends JFrame {
                     "<html><div style='text-align:left'><b style='font-size:14pt'>"
                             + String.format("%02d", day)
                             + "</b><br><font color='#" + toHex(GREEN) + "'>"
-                            + availableVehicles + " véhicule(s) libre(s)</font><br>"
-                            + dayMissions.size() + " mission(s)</div></html>");
+                            + availableVehicles + " disponible(s)</font><br><font color='#"
+                            + toHex(unavailableVehicles > 0 ? RED : MUTED) + "'>"
+                            + unavailableVehicles + " indisponible(s)</font></div></html>");
             dayButton.setHorizontalAlignment(SwingConstants.LEFT);
             dayButton.setVerticalAlignment(SwingConstants.CENTER);
             dayButton.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 11));
@@ -473,7 +476,9 @@ final class ParcFrame extends JFrame {
             boolean isToday = date.equals(LocalDate.now());
             Color cellBackground = isSelected
                     ? new Color(232, 241, 253)
-                    : (date.getDayOfWeek().getValue() >= 6 ? new Color(249, 250, 252) : Color.WHITE);
+                    : (unavailableVehicles > 0
+                            ? new Color(255, 246, 246)
+                            : (date.getDayOfWeek().getValue() >= 6 ? new Color(249, 250, 252) : Color.WHITE));
             Color outline = isSelected ? BLUE : (isToday ? AMBER : BORDER);
             dayButton.setBackground(cellBackground);
             dayButton.setForeground(NAVY);
@@ -485,6 +490,7 @@ final class ParcFrame extends JFrame {
             dayButton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
             dayButton.setToolTipText(
                     availableVehicles + " véhicule(s) disponible(s), "
+                            + unavailableVehicles + " véhicule(s) indisponible(s), "
                             + dayMissions.size() + " mission(s) planifiée(s), "
                             + chauffeursWithMissions + " chauffeur(s) avec mission.");
             dayButton.addActionListener(event -> {
