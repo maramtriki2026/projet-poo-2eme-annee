@@ -2,6 +2,22 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Prepare Swing app dependencies",
+            "type": "shell",
+            "command": "mvn",
+            "args": [
+                "-q",
+                "compile",
+                "dependency:copy-dependencies",
+                "-DincludeScope=runtime",
+                "-DoutputDirectory=target/dependency"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
             "label": "Run Swing app with Maven",
             "type": "shell",
             "command": "mvn",

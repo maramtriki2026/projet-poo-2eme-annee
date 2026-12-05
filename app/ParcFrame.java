@@ -8,6 +8,9 @@ import classes.exceptions.DateInvalideException;
 import classes.exceptions.DateTimeInvalideException;
 import classes.exceptions.PermisInsuffisantException;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
@@ -29,9 +32,18 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.UIManager;
+import javax.swing.border.Border;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 final class ParcFrame extends JFrame {
+
+    private static final Color NAVY = new Color(22, 38, 64);
+    private static final Color BLUE = new Color(48, 105, 190);
+    private static final Color BACKGROUND = new Color(244, 247, 251);
+    private static final Color BORDER = new Color(222, 229, 238);
+    private static final Color MUTED = new Color(103, 116, 136);
 
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -46,24 +58,93 @@ final class ParcFrame extends JFrame {
     private final JComboBox<ParcDatabase.ChauffeurRecord> chauffeurChoice = new JComboBox<>();
     private final JComboBox<ParcDatabase.VehiculeRecord> vehiculeChoice = new JComboBox<>();
     private final JLabel status = new JLabel("Prêt");
+    private final JLabel chauffeurCount = new JLabel("0");
+    private final JLabel vehiculeCount = new JLabel("0");
+    private final JLabel missionCount = new JLabel("0");
 
     ParcFrame(ParcDatabase database) throws SQLException {
-        super("Gestion du parc automobile");
+        super("Parc Auto | Gestion du parc automobile");
         this.database = database;
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setMinimumSize(new java.awt.Dimension(900, 600));
-        setSize(1100, 720);
+        setMinimumSize(new Dimension(980, 680));
+        setSize(1180, 790);
         setLocationRelativeTo(null);
 
+        styleDefaults();
+        JPanel content = new JPanel(new BorderLayout());
+        content.setBackground(BACKGROUND);
+        content.add(createHeader(), BorderLayout.NORTH);
+
         JTabbedPane tabs = new JTabbedPane();
+        tabs.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 13));
+        tabs.setBackground(Color.WHITE);
+        tabs.setBorder(BorderFactory.createEmptyBorder(0, 18, 12, 18));
         tabs.addTab("Chauffeurs", createChauffeurPanel());
         tabs.addTab("Véhicules", createVehiculePanel());
         tabs.addTab("Missions", createMissionPanel());
-        add(tabs, BorderLayout.CENTER);
+        content.add(tabs, BorderLayout.CENTER);
 
-        status.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
-        add(status, BorderLayout.SOUTH);
+        status.setOpaque(true);
+        status.setBackground(Color.WHITE);
+        status.setForeground(MUTED);
+        status.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER),
+                BorderFactory.createEmptyBorder(10, 22, 10, 22)));
+        content.add(status, BorderLayout.SOUTH);
+        setContentPane(content);
         refreshData();
+    }
+
+    private static void styleDefaults() {
+        UIManager.put("TabbedPane.selected", Color.WHITE);
+        UIManager.put("TabbedPane.contentAreaColor", Color.WHITE);
+        UIManager.put("TabbedPane.focus", new Color(220, 230, 244));
+        UIManager.put("ComboBox.background", Color.WHITE);
+        UIManager.put("TextField.background", Color.WHITE);
+        UIManager.put("Table.selectionBackground", new Color(222, 235, 252));
+        UIManager.put("Table.selectionForeground", NAVY);
+    }
+
+    private JPanel createHeader() {
+        JPanel header = new JPanel(new BorderLayout(24, 0));
+        header.setBackground(NAVY);
+        header.setBorder(BorderFactory.createEmptyBorder(22, 28, 22, 28));
+
+        JPanel titleBlock = new JPanel(new GridLayout(2, 1, 0, 5));
+        titleBlock.setOpaque(false);
+        JLabel title = new JLabel("PARC AUTO");
+        title.setForeground(Color.WHITE);
+        title.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 24));
+        JLabel subtitle = new JLabel("Gestion des chauffeurs, véhicules et missions");
+        subtitle.setForeground(new Color(197, 210, 230));
+        subtitle.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 13));
+        titleBlock.add(title);
+        titleBlock.add(subtitle);
+        header.add(titleBlock, BorderLayout.WEST);
+
+        JPanel metrics = new JPanel(new GridLayout(1, 3, 10, 0));
+        metrics.setOpaque(false);
+        metrics.add(metricCard("CHAUFFEURS", chauffeurCount));
+        metrics.add(metricCard("VÉHICULES", vehiculeCount));
+        metrics.add(metricCard("MISSIONS", missionCount));
+        header.add(metrics, BorderLayout.EAST);
+        return header;
+    }
+
+    private static JPanel metricCard(String label, JLabel value) {
+        JPanel card = new JPanel(new BorderLayout(12, 0));
+        card.setBackground(new Color(36, 55, 84));
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(58, 77, 106)),
+                BorderFactory.createEmptyBorder(10, 14, 10, 14)));
+        value.setForeground(Color.WHITE);
+        value.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 22));
+        JLabel caption = new JLabel(label);
+        caption.setForeground(new Color(197, 210, 230));
+        caption.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 10));
+        card.add(caption, BorderLayout.CENTER);
+        card.add(value, BorderLayout.EAST);
+        return card;
     }
 
     private JPanel createChauffeurPanel() {
@@ -179,10 +260,31 @@ final class ParcFrame extends JFrame {
     }
 
     private static JPanel formPanel(String[] labels, java.awt.Component[] fields) {
-        JPanel panel = new JPanel(new GridLayout(labels.length, 2, 8, 8));
-        panel.setBorder(BorderFactory.createTitledBorder("Informations"));
+        JPanel panel = new JPanel(new GridLayout(labels.length, 2, 12, 10));
+        panel.setBackground(Color.WHITE);
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createTitledBorder(
+                        BorderFactory.createLineBorder(BORDER),
+                        "Informations",
+                        javax.swing.border.TitledBorder.LEADING,
+                        javax.swing.border.TitledBorder.TOP,
+                        new java.awt.Font("SansSerif", java.awt.Font.BOLD, 13),
+                        NAVY),
+                BorderFactory.createEmptyBorder(8, 12, 12, 12)));
         for (int i = 0; i < labels.length; i++) {
-            panel.add(new JLabel(labels[i]));
+            JLabel label = new JLabel(labels[i]);
+            label.setForeground(new Color(61, 74, 95));
+            label.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 12));
+            panel.add(label);
+            fields[i].setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 13));
+            fields[i].setPreferredSize(new Dimension(200, 34));
+            if (fields[i] instanceof JTextField) {
+                Border fieldBorder = BorderFactory.createLineBorder(BORDER);
+                fields[i].setBackground(Color.WHITE);
+                ((JTextField) fields[i]).setBorder(BorderFactory.createCompoundBorder(
+                        fieldBorder,
+                        BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+            }
             panel.add(fields[i]);
         }
         return panel;
@@ -190,15 +292,25 @@ final class ParcFrame extends JFrame {
 
     private static JPanel buttonRow(JButton button) {
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        panel.setBackground(Color.WHITE);
+        button.setBackground(BLUE);
+        button.setForeground(Color.WHITE);
+        button.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12));
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 18));
+        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         panel.add(button);
         return panel;
     }
 
     private static JPanel listPanel(JPanel form, JTable table) {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        panel.setBackground(BACKGROUND);
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 20, 12, 20));
         panel.add(form, BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        JScrollPane scrollPane = new JScrollPane(table);
+        scrollPane.setBorder(BorderFactory.createLineBorder(BORDER));
+        panel.add(scrollPane, BorderLayout.CENTER);
         return panel;
     }
 
@@ -207,6 +319,31 @@ final class ParcFrame extends JFrame {
         table.setFillsViewportHeight(true);
         table.setAutoCreateRowSorter(true);
         table.getTableHeader().setReorderingAllowed(false);
+        table.setRowHeight(30);
+        table.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 12));
+        table.setForeground(new Color(45, 57, 75));
+        table.setGridColor(new Color(235, 239, 245));
+        table.setShowVerticalLines(false);
+        table.setIntercellSpacing(new Dimension(0, 1));
+        table.getTableHeader().setPreferredSize(new Dimension(0, 36));
+        table.getTableHeader().setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 12));
+        table.getTableHeader().setBackground(new Color(235, 240, 247));
+        table.getTableHeader().setForeground(NAVY);
+        DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(
+                    JTable source, Object value, boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(source, value, selected, focused, row, column);
+                setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+                if (!selected) {
+                    setBackground(row % 2 == 0 ? Color.WHITE : new Color(249, 251, 253));
+                }
+                return this;
+            }
+        };
+        for (int column = 0; column < table.getColumnModel().getColumnCount(); column++) {
+            table.getColumnModel().getColumn(column).setCellRenderer(renderer);
+        }
         return table;
     }
 
@@ -222,6 +359,7 @@ final class ParcFrame extends JFrame {
     private void refreshData() throws SQLException {
         List<ParcDatabase.ChauffeurRecord> chauffeurs = database.listChauffeurs();
         List<ParcDatabase.VehiculeRecord> vehicules = database.listVehicules();
+        List<ParcDatabase.MissionRow> missions = database.listMissions();
 
         chauffeurTable.setRowCount(0);
         chauffeurChoice.removeAllItems();
@@ -253,7 +391,7 @@ final class ParcFrame extends JFrame {
         }
 
         missionTable.setRowCount(0);
-        for (ParcDatabase.MissionRow mission : database.listMissions()) {
+        for (ParcDatabase.MissionRow mission : missions) {
             missionTable.addRow(new Object[] {
                     mission.date.format(DATE_FORMAT),
                     mission.heure.format(TIME_FORMAT),
@@ -261,6 +399,9 @@ final class ParcFrame extends JFrame {
                     mission.vehicule
             });
         }
+        chauffeurCount.setText(Integer.toString(chauffeurs.size()));
+        vehiculeCount.setText(Integer.toString(vehicules.size()));
+        missionCount.setText(Integer.toString(missions.size()));
     }
 
     private static LocalDate parseDate(String value) {

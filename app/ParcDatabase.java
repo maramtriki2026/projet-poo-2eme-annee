@@ -27,10 +27,10 @@ final class ParcDatabase {
     private final String user;
     private final String password;
 
-    ParcDatabase() {
+    ParcDatabase(String user, String password) {
         url = environmentValue("PARC_DB_URL", DEFAULT_URL);
-        user = environmentValue("PARC_DB_USER", "postgres");
-        password = environmentValue("PARC_DB_PASSWORD", "");
+        this.user = user;
+        this.password = password;
     }
 
     private static String environmentValue(String name, String defaultValue) {

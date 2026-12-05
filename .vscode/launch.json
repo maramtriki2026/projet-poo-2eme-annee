@@ -1,0 +1,24 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run Parc Auto interface",
+            "request": "launch",
+            "mainClass": "app.InterfaceMain",
+            "preLaunchTask": "Prepare Swing app dependencies",
+            "classPaths": [
+                "$Auto",
+                "${workspaceFolder}/target/dependency/postgresql-42.7.15.jar"
+            ],
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "Main",
+            "projectName": "files (1) (1)_8a87c896"
+        }
+    ]
+}
