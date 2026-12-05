@@ -49,13 +49,16 @@ Règles métier appliquées :
 
 ### Interface Swing
 
-L'interface possède trois onglets :
+L'interface possède quatre onglets :
 
 - **Chauffeurs** : ajouter et consulter les chauffeurs.
 - **Véhicules** : ajouter et consulter les véhicules; la catégorie tourisme/poids lourd est déterminée par le tonnage.
 - **Missions** : choisir un chauffeur et un véhicule, puis planifier une mission. Les règles de permis et de disponibilité sont contrôlées avant l'enregistrement.
+- **Calendrier** : parcourir les mois, voir le nombre de véhicules libres chaque jour, puis sélectionner une date pour consulter les véhicules disponibles/réservés et les missions prévues pour chaque chauffeur.
 
 Les compteurs en haut de la fenêtre indiquent le nombre de chauffeurs, de véhicules et de missions enregistrés. Les informations sont conservées dans PostgreSQL et restent disponibles après fermeture de l'application.
+
+Le calendrier reflète strictement les règles existantes : un véhicule ayant une mission est marqué « En mission » pour cette date. Le modèle ne bloque pas un chauffeur qui a déjà une mission ce jour-là; le calendrier affiche donc ses heures de mission sans le déclarer indisponible.
 
 Le document de consignes est disponible dans [`docs/POO Projet 26 27.pdf`](<docs/POO Projet 26 27.pdf>).
 

@@ -16,10 +16,14 @@ import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -28,6 +32,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -55,12 +60,21 @@ final class ParcFrame extends JFrame {
             tableModel("Matricule", "Marque", "Puissance (cv)", "Couleur", "Tonnage (t)", "Catégorie");
     private final DefaultTableModel missionTable =
             tableModel("Date", "Heure", "Chauffeur", "Véhicule");
+    private final DefaultTableModel calendarVehicleTable =
+            tableModel("Véhicule", "Disponibilité", "Mission", "Chauffeur");
+    private final DefaultTableModel calendarChauffeurTable =
+            tableModel("Chauffeur", "Missions prévues");
     private final JComboBox<ParcDatabase.ChauffeurRecord> chauffeurChoice = new JComboBox<>();
     private final JComboBox<ParcDatabase.VehiculeRecord> vehiculeChoice = new JComboBox<>();
     private final JLabel status = new JLabel("Prêt");
     private final JLabel chauffeurCount = new JLabel("0");
     private final JLabel vehiculeCount = new JLabel("0");
     private final JLabel missionCount = new JLabel("0");
+    private final JLabel calendarMonthLabel = new JLabel("", SwingConstants.CENTER);
+    private final JLabel calendarSelectedDateLabel = new JLabel("", SwingConstants.CENTER);
+    private final JPanel calendarGrid = new JPanel(new GridLayout(0, 7, 6, 6));
+    private YearMonth displayedMonth = YearMonth.now();
+    private LocalDate selectedDate = LocalDate.now();
 
     ParcFrame(ParcDatabase database) throws SQLException {
         super("Parc Auto | Gestion du parc automobile");
@@ -82,6 +96,7 @@ final class ParcFrame extends JFrame {
         tabs.addTab("Chauffeurs", createChauffeurPanel());
         tabs.addTab("Véhicules", createVehiculePanel());
         tabs.addTab("Missions", createMissionPanel());
+        tabs.addTab("Calendrier", createCalendarPanel());
         content.add(tabs, BorderLayout.CENTER);
 
         status.setOpaque(true);
@@ -259,6 +274,195 @@ final class ParcFrame extends JFrame {
         return listPanel(top, createTable(missionTable));
     }
 
+    private JPanel createCalendarPanel() {
+        JPanel panel = new JPanel(new BorderLayout(12, 12));
+        panel.setBackground(BACKGROUND);
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 20, 12, 20));
+
+        JButton previousMonth = new JButton("‹");
+        JButton nextMonth = new JButton("›");
+        styleCalendarNavigationButton(previousMonth);
+        styleCalendarNavigationButton(nextMonth);
+        previousMonth.addActionListener(event -> changeCalendarMonth(-1));
+        nextMonth.addActionListener(event -> changeCalendarMonth(1));
+
+        JPanel navigation = new JPanel(new BorderLayout(12, 0));
+        navigation.setBackground(Color.WHITE);
+        navigation.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER),
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+        calendarMonthLabel.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 18));
+        calendarMonthLabel.setForeground(NAVY);
+        calendarSelectedDateLabel.setForeground(MUTED);
+        navigation.add(previousMonth, BorderLayout.WEST);
+        navigation.add(calendarMonthLabel, BorderLayout.CENTER);
+        navigation.add(nextMonth, BorderLayout.EAST);
+
+        calendarGrid.setBackground(BACKGROUND);
+        JPanel calendarArea = new JPanel(new BorderLayout(0, 8));
+        calendarArea.setOpaque(false);
+        calendarArea.add(navigation, BorderLayout.NORTH);
+        calendarArea.add(calendarGrid, BorderLayout.CENTER);
+        calendarArea.add(calendarSelectedDateLabel, BorderLayout.SOUTH);
+
+        JTable vehicleAvailability = createTable(calendarVehicleTable);
+        JTable chauffeurMissions = createTable(calendarChauffeurTable);
+        JSplitPane details = new JSplitPane(
+                JSplitPane.HORIZONTAL_SPLIT,
+                calendarDetailPanel("Disponibilité des véhicules", vehicleAvailability),
+                calendarDetailPanel("Chauffeurs — missions prévues", chauffeurMissions));
+        details.setResizeWeight(0.5);
+        details.setBorder(BorderFactory.createEmptyBorder());
+        details.setOpaque(false);
+        details.setPreferredSize(new Dimension(0, 205));
+
+        panel.add(calendarArea, BorderLayout.CENTER);
+        panel.add(details, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private static JPanel calendarDetailPanel(String title, JTable table) {
+        JPanel panel = new JPanel(new BorderLayout(0, 8));
+        panel.setBackground(Color.WHITE);
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER),
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)));
+        JLabel heading = new JLabel(title);
+        heading.setForeground(NAVY);
+        heading.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 13));
+        panel.add(heading, BorderLayout.NORTH);
+        JScrollPane scrollPane = new JScrollPane(table);
+        scrollPane.setBorder(BorderFactory.createLineBorder(BORDER));
+        panel.add(scrollPane, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private static void styleCalendarNavigationButton(JButton button) {
+        button.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 20));
+        button.setForeground(NAVY);
+        button.setBackground(Color.WHITE);
+        button.setFocusPainted(false);
+        button.setPreferredSize(new Dimension(42, 38));
+        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+    }
+
+    private void changeCalendarMonth(int offset) {
+        displayedMonth = displayedMonth.plusMonths(offset);
+        int dayOfMonth = Math.min(selectedDate.getDayOfMonth(), displayedMonth.lengthOfMonth());
+        selectedDate = displayedMonth.atDay(dayOfMonth);
+        refreshDataSafely();
+    }
+
+    private void refreshDataSafely() {
+        try {
+            refreshData();
+        } catch (SQLException e) {
+            showError(e);
+        }
+    }
+
+    private void updateCalendar(
+            List<ParcDatabase.ChauffeurRecord> chauffeurs,
+            List<ParcDatabase.VehiculeRecord> vehicules,
+            List<ParcDatabase.MissionRow> missions) {
+        Map<LocalDate, List<ParcDatabase.MissionRow>> missionsByDate = new HashMap<>();
+        for (ParcDatabase.MissionRow mission : missions) {
+            missionsByDate.computeIfAbsent(mission.date, ignored -> new ArrayList<>()).add(mission);
+        }
+
+        calendarGrid.removeAll();
+        String[] weekdays = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" };
+        for (String weekday : weekdays) {
+            JLabel label = new JLabel(weekday, SwingConstants.CENTER);
+            label.setForeground(MUTED);
+            label.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 11));
+            calendarGrid.add(label);
+        }
+
+        calendarMonthLabel.setText(displayedMonth.format(
+                DateTimeFormatter.ofPattern("MMMM uuuu", java.util.Locale.FRENCH)));
+        calendarSelectedDateLabel.setText(
+                "Date sélectionnée : " + selectedDate.format(DATE_FORMAT)
+                        + "  |  Les chauffeurs ne sont pas bloqués par une mission dans les règles actuelles.");
+
+        int leadingDays = displayedMonth.atDay(1).getDayOfWeek().getValue() - 1;
+        for (int i = 0; i < leadingDays; i++) {
+            calendarGrid.add(new JLabel());
+        }
+
+        for (int day = 1; day <= displayedMonth.lengthOfMonth(); day++) {
+            LocalDate date = displayedMonth.atDay(day);
+            List<ParcDatabase.MissionRow> dayMissions =
+                    missionsByDate.getOrDefault(date, java.util.Collections.emptyList());
+            long bookedVehicles = dayMissions.stream()
+                    .map(mission -> mission.vehicule)
+                    .distinct()
+                    .count();
+            int availableVehicles = vehicules.size() - (int) bookedVehicles;
+            long chauffeursWithMissions = dayMissions.stream()
+                    .map(mission -> mission.chauffeur)
+                    .distinct()
+                    .count();
+
+            JButton dayButton = new JButton(
+                    "<html><center><b>" + day + "</b><br>"
+                            + availableVehicles + "/" + vehicules.size() + " véhicules libres<br>"
+                            + chauffeursWithMissions + " chauffeur(s) avec mission</center></html>");
+            dayButton.setHorizontalAlignment(SwingConstants.CENTER);
+            dayButton.setVerticalAlignment(SwingConstants.CENTER);
+            dayButton.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10));
+            dayButton.setBackground(date.equals(selectedDate) ? new Color(222, 235, 252) : Color.WHITE);
+            dayButton.setForeground(date.equals(selectedDate) ? BLUE : NAVY);
+            dayButton.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(date.equals(selectedDate) ? BLUE : BORDER),
+                    BorderFactory.createEmptyBorder(4, 2, 4, 2)));
+            dayButton.setFocusPainted(false);
+            dayButton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+            dayButton.setToolTipText(
+                    availableVehicles + " véhicule(s) disponible(s), "
+                            + dayMissions.size() + " mission(s) planifiée(s).");
+            dayButton.addActionListener(event -> {
+                selectedDate = date;
+                refreshDataSafely();
+            });
+            calendarGrid.add(dayButton);
+        }
+
+        List<ParcDatabase.MissionRow> selectedDayMissions =
+                missionsByDate.getOrDefault(selectedDate, java.util.Collections.emptyList());
+        calendarVehicleTable.setRowCount(0);
+        for (ParcDatabase.VehiculeRecord record : vehicules) {
+            ParcDatabase.MissionRow assignment = selectedDayMissions.stream()
+                    .filter(mission -> mission.vehicule.equals(record.vehicule.getMatricule()))
+                    .findFirst()
+                    .orElse(null);
+            calendarVehicleTable.addRow(new Object[] {
+                    record.vehicule.getMatricule(),
+                    assignment == null ? "Disponible" : "En mission",
+                    assignment == null ? "—" : assignment.heure.format(TIME_FORMAT),
+                    assignment == null ? "—" : assignment.chauffeur
+            });
+        }
+
+        calendarChauffeurTable.setRowCount(0);
+        for (ParcDatabase.ChauffeurRecord record : chauffeurs) {
+            List<String> assignedTimes = new ArrayList<>();
+            for (ParcDatabase.MissionRow mission : selectedDayMissions) {
+                if (mission.chauffeur.equals(
+                        record.chauffeur.getNom() + " " + record.chauffeur.getPrenom())) {
+                    assignedTimes.add(mission.heure.format(TIME_FORMAT));
+                }
+            }
+            calendarChauffeurTable.addRow(new Object[] {
+                    record.chauffeur.getNom() + " " + record.chauffeur.getPrenom(),
+                    assignedTimes.isEmpty() ? "Aucune mission prévue" : String.join(", ", assignedTimes)
+            });
+        }
+
+        calendarGrid.revalidate();
+        calendarGrid.repaint();
+    }
+
     private static JPanel formPanel(String[] labels, java.awt.Component[] fields) {
         JPanel panel = new JPanel(new GridLayout(labels.length, 2, 12, 10));
         panel.setBackground(Color.WHITE);
@@ -402,6 +606,8 @@ final class ParcFrame extends JFrame {
         chauffeurCount.setText(Integer.toString(chauffeurs.size()));
         vehiculeCount.setText(Integer.toString(vehicules.size()));
         missionCount.setText(Integer.toString(missions.size()));
+        displayedMonth = YearMonth.from(selectedDate);
+        updateCalendar(chauffeurs, vehicules, missions);
     }
 
     private static LocalDate parseDate(String value) {
