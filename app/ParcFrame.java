@@ -49,6 +49,8 @@ final class ParcFrame extends JFrame {
     private static final Color BACKGROUND = new Color(244, 247, 251);
     private static final Color BORDER = new Color(222, 229, 238);
     private static final Color MUTED = new Color(103, 116, 136);
+    private static final Color GREEN = new Color(32, 127, 91);
+    private static final Color AMBER = new Color(173, 105, 22);
 
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -281,10 +283,22 @@ final class ParcFrame extends JFrame {
 
         JButton previousMonth = new JButton("‹");
         JButton nextMonth = new JButton("›");
+        JButton today = new JButton("Aujourd'hui");
         styleCalendarNavigationButton(previousMonth);
         styleCalendarNavigationButton(nextMonth);
+        today.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 11));
+        today.setForeground(BLUE);
+        today.setBackground(new Color(239, 245, 253));
+        today.setFocusPainted(false);
+        today.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        today.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         previousMonth.addActionListener(event -> changeCalendarMonth(-1));
         nextMonth.addActionListener(event -> changeCalendarMonth(1));
+        today.addActionListener(event -> {
+            selectedDate = LocalDate.now();
+            displayedMonth = YearMonth.from(selectedDate);
+            refreshDataSafely();
+        });
 
         JPanel navigation = new JPanel(new BorderLayout(12, 0));
         navigation.setBackground(Color.WHITE);
@@ -296,16 +310,56 @@ final class ParcFrame extends JFrame {
         calendarSelectedDateLabel.setForeground(MUTED);
         navigation.add(previousMonth, BorderLayout.WEST);
         navigation.add(calendarMonthLabel, BorderLayout.CENTER);
-        navigation.add(nextMonth, BorderLayout.EAST);
+        JPanel navigationActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        navigationActions.setOpaque(false);
+        navigationActions.add(today);
+        navigationActions.add(nextMonth);
+        navigation.add(navigationActions, BorderLayout.EAST);
 
         calendarGrid.setBackground(BACKGROUND);
         JPanel calendarArea = new JPanel(new BorderLayout(0, 8));
         calendarArea.setOpaque(false);
         calendarArea.add(navigation, BorderLayout.NORTH);
         calendarArea.add(calendarGrid, BorderLayout.CENTER);
-        calendarArea.add(calendarSelectedDateLabel, BorderLayout.SOUTH);
+        JPanel calendarFooter = new JPanel(new BorderLayout(12, 0));
+        calendarFooter.setOpaque(false);
+        calendarSelectedDateLabel.setFont(new java.awt.Font("SansSerif", java.awt.Font.BOLD, 13));
+        calendarSelectedDateLabel.setForeground(NAVY);
+        JPanel footerNotes = new JPanel(new GridLayout(2, 1, 0, 3));
+        footerNotes.setOpaque(false);
+        JLabel legend = new JLabel(
+                "<html><font color='#" + toHex(BLUE) + "'>■</font> Sélection"
+                        + "&nbsp;&nbsp; <font color='#" + toHex(AMBER)
+                        + "'>■</font> Aujourd'hui</html>");
+        legend.setHorizontalAlignment(SwingConstants.RIGHT);
+        legend.setForeground(MUTED);
+        legend.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10));
+        JLabel availabilityNote = new JLabel("Chauffeurs : missions affichées sans blocage.");
+        availabilityNote.setHorizontalAlignment(SwingConstants.RIGHT);
+        availabilityNote.setForeground(MUTED);
+        availabilityNote.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10));
+        footerNotes.add(legend);
+        footerNotes.add(availabilityNote);
+        calendarFooter.add(calendarSelectedDateLabel, BorderLayout.WEST);
+        calendarFooter.add(footerNotes, BorderLayout.EAST);
+        calendarArea.add(calendarFooter, BorderLayout.SOUTH);
 
         JTable vehicleAvailability = createTable(calendarVehicleTable);
+        vehicleAvailability.getColumnModel().getColumn(1).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(
+                    JTable table, Object value, boolean selected, boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(table, value, selected, focused, row, column);
+                setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+                setFont(getFont().deriveFont(java.awt.Font.BOLD));
+                if (!selected) {
+                    boolean available = "Disponible".equals(value);
+                    setForeground(available ? GREEN : AMBER);
+                    setBackground(row % 2 == 0 ? Color.WHITE : new Color(249, 251, 253));
+                }
+                return this;
+            }
+        });
         JTable chauffeurMissions = createTable(calendarChauffeurTable);
         JSplitPane details = new JSplitPane(
                 JSplitPane.HORIZONTAL_SPLIT,
@@ -314,7 +368,7 @@ final class ParcFrame extends JFrame {
         details.setResizeWeight(0.5);
         details.setBorder(BorderFactory.createEmptyBorder());
         details.setOpaque(false);
-        details.setPreferredSize(new Dimension(0, 205));
+        details.setPreferredSize(new Dimension(0, 190));
 
         panel.add(calendarArea, BorderLayout.CENTER);
         panel.add(details, BorderLayout.SOUTH);
@@ -381,9 +435,11 @@ final class ParcFrame extends JFrame {
 
         calendarMonthLabel.setText(displayedMonth.format(
                 DateTimeFormatter.ofPattern("MMMM uuuu", java.util.Locale.FRENCH)));
+        String selectedDayLabel = selectedDate.format(
+                DateTimeFormatter.ofPattern("EEEE d MMMM uuuu", java.util.Locale.FRENCH));
         calendarSelectedDateLabel.setText(
-                "Date sélectionnée : " + selectedDate.format(DATE_FORMAT)
-                        + "  |  Les chauffeurs ne sont pas bloqués par une mission dans les règles actuelles.");
+                selectedDayLabel.substring(0, 1).toUpperCase(java.util.Locale.FRENCH)
+                        + selectedDayLabel.substring(1));
 
         int leadingDays = displayedMonth.atDay(1).getDayOfWeek().getValue() - 1;
         for (int i = 0; i < leadingDays; i++) {
@@ -405,22 +461,32 @@ final class ParcFrame extends JFrame {
                     .count();
 
             JButton dayButton = new JButton(
-                    "<html><center><b>" + day + "</b><br>"
-                            + availableVehicles + "/" + vehicules.size() + " véhicules libres<br>"
-                            + chauffeursWithMissions + " chauffeur(s) avec mission</center></html>");
-            dayButton.setHorizontalAlignment(SwingConstants.CENTER);
+                    "<html><div style='text-align:left'><b style='font-size:14pt'>"
+                            + String.format("%02d", day)
+                            + "</b><br><font color='#" + toHex(GREEN) + "'>"
+                            + availableVehicles + " véhicule(s) libre(s)</font><br>"
+                            + dayMissions.size() + " mission(s)</div></html>");
+            dayButton.setHorizontalAlignment(SwingConstants.LEFT);
             dayButton.setVerticalAlignment(SwingConstants.CENTER);
-            dayButton.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 10));
-            dayButton.setBackground(date.equals(selectedDate) ? new Color(222, 235, 252) : Color.WHITE);
-            dayButton.setForeground(date.equals(selectedDate) ? BLUE : NAVY);
+            dayButton.setFont(new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 11));
+            boolean isSelected = date.equals(selectedDate);
+            boolean isToday = date.equals(LocalDate.now());
+            Color cellBackground = isSelected
+                    ? new Color(232, 241, 253)
+                    : (date.getDayOfWeek().getValue() >= 6 ? new Color(249, 250, 252) : Color.WHITE);
+            Color outline = isSelected ? BLUE : (isToday ? AMBER : BORDER);
+            dayButton.setBackground(cellBackground);
+            dayButton.setForeground(NAVY);
+            dayButton.setMargin(new java.awt.Insets(7, 8, 7, 5));
             dayButton.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(date.equals(selectedDate) ? BLUE : BORDER),
-                    BorderFactory.createEmptyBorder(4, 2, 4, 2)));
+                    BorderFactory.createLineBorder(outline, isSelected || isToday ? 2 : 1),
+                    BorderFactory.createEmptyBorder(3, 5, 3, 3)));
             dayButton.setFocusPainted(false);
             dayButton.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
             dayButton.setToolTipText(
                     availableVehicles + " véhicule(s) disponible(s), "
-                            + dayMissions.size() + " mission(s) planifiée(s).");
+                            + dayMissions.size() + " mission(s) planifiée(s), "
+                            + chauffeursWithMissions + " chauffeur(s) avec mission.");
             dayButton.addActionListener(event -> {
                 selectedDate = date;
                 refreshDataSafely();
@@ -461,6 +527,10 @@ final class ParcFrame extends JFrame {
 
         calendarGrid.revalidate();
         calendarGrid.repaint();
+    }
+
+    private static String toHex(Color color) {
+        return String.format("%02X%02X%02X", color.getRed(), color.getGreen(), color.getBlue());
     }
 
     private static JPanel formPanel(String[] labels, java.awt.Component[] fields) {
