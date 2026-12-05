@@ -27,6 +27,10 @@ $env:PARC_DB_PASSWORD = "votre-mot-de-passe-mysql"
 mvn compile exec:java '-Dexec.mainClass=app.InterfaceMain'
 ```
 
+Dans VS Code, vous pouvez aussi utiliser `Terminal > Run Task...` puis
+`Run Swing app with Maven`. Évitez le bouton **Run Java** pour cette classe :
+il peut lancer l'application sans charger le pilote JDBC déclaré dans Maven.
+
 La connexion par défaut vise `localhost:3306`. Pour un autre serveur, définissez
 également `PARC_DB_URL`, par exemple :
 
